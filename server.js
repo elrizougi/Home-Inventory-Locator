@@ -1,8 +1,10 @@
 const path = require('path');
 const fs = require('fs');
 const express = require('express');
+const session = require('express-session');
 const multer = require('multer');
 const dayjs = require('dayjs');
+const crypto = require('crypto');
 const { pool, initDb } = require('./db');
 
 const app = express();
@@ -26,6 +28,46 @@ app.set('views', path.join(__dirname, 'views'));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+app.use(session({
+  secret: SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    httpOnly: true,
+    sameSite: 'lax'
+  }
+}));
+
+app.get('/login', (req, res) => {
+  if (req.session.authenticated) return res.redirect('/');
+  res.render('login', { error: null });
+});
+
+app.post('/login', (req, res) => {
+  const { password } = req.body;
+  const appPassword = process.env.APP_PASSWORD || 'admin123';
+  if (password === appPassword) {
+    req.session.authenticated = true;
+    return res.redirect('/');
+  }
+  res.render('login', { error: 'كلمة المرور غير صحيحة' });
+});
+
+app.post('/logout', (req, res) => {
+  req.session.destroy(() => {
+    res.redirect('/login');
+  });
+});
+
+function requireAuth(req, res, next) {
+  if (req.session && req.session.authenticated) return next();
+  res.redirect('/login');
+}
+
+app.use(requireAuth);
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),

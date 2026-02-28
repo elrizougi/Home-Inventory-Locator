@@ -27,9 +27,17 @@ public/
 
 PostgreSQL tables:
 - `locations` (id, area, shelf, bin, label, created_at)
-- `items` (id, code, name_ar, name_en, category, notes, barcode, images JSONB, location_id FK, status, last_verified_at, created_at)
+- `items` (id, code, name_ar, category, notes, images JSONB, location_id FK, status, last_verified_at, created_at)
 - `moves` (id, item_id FK, from_location_id FK, to_location_id FK, status_after, actor, timestamp)
 - `reports` (id, item_id FK, proposed_location_id FK, actor, timestamp, status)
+
+## Authentication
+
+- Password-protected login page at `/login`
+- Password stored in `APP_PASSWORD` environment variable (default: `admin123`)
+- Sessions managed via `express-session` with 7-day cookie expiry
+- Logout available from sidebar menu
+- All routes except `/login` require authentication
 
 ## Features
 

@@ -172,6 +172,50 @@ aside.sidebar {
   stroke: var(--primary);
 }
 
+.menu .logout-link {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition: background 0.15s, color 0.15s;
+}
+
+.menu .logout-link:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--fg);
+}
+
+.menu .logout-link .icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border);
+}
+
+.menu .logout-link .icon svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--muted);
+}
+
+.menu .logout-link:hover .icon svg {
+  stroke: var(--red);
+}
+
 .main {
   flex: 1;
   padding: 0;
