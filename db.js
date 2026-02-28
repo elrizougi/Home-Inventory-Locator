@@ -23,10 +23,8 @@ async function initSchema() {
       id SERIAL PRIMARY KEY,
       code VARCHAR(100) UNIQUE NOT NULL,
       name_ar VARCHAR(255) NOT NULL,
-      name_en VARCHAR(255),
       category VARCHAR(100),
       notes TEXT,
-      barcode VARCHAR(100),
       images JSONB DEFAULT '[]'::jsonb,
       location_id INTEGER REFERENCES locations(id) ON DELETE SET NULL,
       status VARCHAR(50) DEFAULT 'UNCONFIRMED',
@@ -34,6 +32,9 @@ async function initSchema() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `);
+
+  await pool.query(`ALTER TABLE items DROP COLUMN IF EXISTS name_en`);
+  await pool.query(`ALTER TABLE items DROP COLUMN IF EXISTS barcode`);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS moves (
@@ -90,14 +91,14 @@ async function seedData() {
     const locId = locRows.length > 0 ? locRows[0].id : null;
     const now = dayjs().toISOString();
     await pool.query(
-      `INSERT INTO items (code, name_ar, name_en, category, notes, barcode, images, location_id, status, last_verified_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10),
-              ($11,$12,$13,$14,$15,$16,$17,$18,$19,$20),
-              ($21,$22,$23,$24,$25,$26,$27,$28,$29,$30)`,
+      `INSERT INTO items (code, name_ar, category, notes, images, location_id, status, last_verified_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8),
+              ($9,$10,$11,$12,$13,$14,$15,$16),
+              ($17,$18,$19,$20,$21,$22,$23,$24)`,
       [
-        'ITM-000001', 'مفك براغي', 'Screwdriver', 'Tools', '', '123456789012', '[]', locId, 'CONFIRMED', now,
-        'ITM-000002', 'شاحن هاتف', 'Phone Charger', 'Electronics', '', null, '[]', locId, 'UNCONFIRMED', null,
-        'ITM-000003', 'كتاب رواية', 'Novel Book', 'Books', 'طبعة قديمة', null, '[]', null, 'MISSING', null,
+        'ITM-000001', 'مفك براغي', 'Tools', '', '[]', locId, 'CONFIRMED', now,
+        'ITM-000002', 'شاحن هاتف', 'Electronics', '', '[]', locId, 'UNCONFIRMED', null,
+        'ITM-000003', 'كتاب رواية', 'Books', 'طبعة قديمة', '[]', null, 'MISSING', null,
       ]
     );
   }

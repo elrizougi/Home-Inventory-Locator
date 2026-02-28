@@ -133,7 +133,7 @@ app.post('/quick-move', asyncHandler(async (req, res) => {
   if (!item_code || !location_label) {
     return res.status(400).send('Item code and location label are required');
   }
-  const { rows: itemRows } = await pool.query("SELECT * FROM items WHERE code = $1 OR barcode = $1", [item_code]);
+  const { rows: itemRows } = await pool.query("SELECT * FROM items WHERE code = $1", [item_code]);
   const { rows: locRows } = await pool.query("SELECT * FROM locations WHERE label = $1", [location_label]);
   const item = itemRows[0];
   const toLoc = locRows[0];
@@ -156,7 +156,7 @@ app.get('/items/new', asyncHandler(async (req, res) => {
 }));
 
 app.post('/items', upload.array('images', 10), asyncHandler(async (req, res) => {
-  const { code, name_ar, name_en, category, notes, barcode, location_id, status } = req.body;
+  const { code, name_ar, category, notes, location_id, status } = req.body;
   const images = req.files ? req.files.map(f => path.join('uploads', f.filename)) : [];
   const last_verified_at = status === 'CONFIRMED' ? dayjs().toISOString() : null;
   try {
@@ -164,9 +164,9 @@ app.post('/items', upload.array('images', 10), asyncHandler(async (req, res) => 
     const { rows: locCheck } = await pool.query("SELECT id FROM locations WHERE id = $1", [location_id]);
     if (locCheck.length === 0) return res.status(404).send('الموقع غير موجود');
     await pool.query(
-      `INSERT INTO items (code, name_ar, name_en, category, notes, barcode, images, location_id, status, last_verified_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-      [code, name_ar, name_en || null, category || null, notes || null, barcode || null, JSON.stringify(images), parseInt(location_id), status || 'UNCONFIRMED', last_verified_at]
+      `INSERT INTO items (code, name_ar, category, notes, images, location_id, status, last_verified_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [code, name_ar, category || null, notes || null, JSON.stringify(images), parseInt(location_id), status || 'UNCONFIRMED', last_verified_at]
     );
     res.redirect('/search');
   } catch (e) {
@@ -188,7 +188,7 @@ app.get('/items/:id/edit', asyncHandler(async (req, res) => {
 }));
 
 app.post('/items/:id', upload.array('images', 10), asyncHandler(async (req, res) => {
-  const { code, name_ar, name_en, category, notes, barcode, location_id, status } = req.body;
+  const { code, name_ar, category, notes, location_id, status } = req.body;
   const id = parseId(req.params.id);
   if (!id) return res.status(400).send('Invalid item ID');
   const { rows } = await pool.query("SELECT * FROM items WHERE id = $1", [id]);
@@ -203,8 +203,8 @@ app.post('/items/:id', upload.array('images', 10), asyncHandler(async (req, res)
   const last_verified_at = status === 'CONFIRMED' ? dayjs().toISOString() : existing.last_verified_at;
   try {
     await pool.query(
-      `UPDATE items SET code=$1, name_ar=$2, name_en=$3, category=$4, notes=$5, barcode=$6, images=$7, location_id=$8, status=$9, last_verified_at=$10 WHERE id=$11`,
-      [code, name_ar, name_en || null, category || null, notes || null, barcode || null, JSON.stringify(images), location_id ? parseInt(location_id) : null, status || 'UNCONFIRMED', last_verified_at, id]
+      `UPDATE items SET code=$1, name_ar=$2, category=$3, notes=$4, images=$5, location_id=$6, status=$7, last_verified_at=$8 WHERE id=$9`,
+      [code, name_ar, category || null, notes || null, JSON.stringify(images), location_id ? parseInt(location_id) : null, status || 'UNCONFIRMED', last_verified_at, id]
     );
     res.redirect('/search');
   } catch (e) {
@@ -277,7 +277,7 @@ app.get('/report-move', (req, res) => {
 
 app.post('/reports/create', asyncHandler(async (req, res) => {
   const { item_code, location_label, actor } = req.body;
-  const { rows: itemRows } = await pool.query("SELECT * FROM items WHERE code = $1 OR barcode = $1", [item_code]);
+  const { rows: itemRows } = await pool.query("SELECT * FROM items WHERE code = $1", [item_code]);
   const { rows: locRows } = await pool.query("SELECT * FROM locations WHERE label = $1", [location_label]);
   const item = itemRows[0];
   const loc = locRows[0];

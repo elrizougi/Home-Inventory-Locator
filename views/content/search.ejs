@@ -34,7 +34,7 @@
       </thead>
       <tbody>
         <% results.forEach(r => { %>
-          <tr data-search="<%= (r.name_ar || '').toLowerCase() %> <%= (r.name_en || '').toLowerCase() %> <%= (r.code || '').toLowerCase() %> <%= (r.barcode || '').toLowerCase() %> <%= (r.location_label || '').toLowerCase() %> <%= (r.category || '').toLowerCase() %>">
+          <tr data-search="<%= (r.name_ar || '').toLowerCase() %> <%= (r.code || '').toLowerCase() %> <%= (r.location_label || '').toLowerCase() %> <%= (r.category || '').toLowerCase() %>">
             <td>
               <div style="display: flex; align-items: center; gap: 12px;">
                 <% var imgs = r.images || []; %>
@@ -52,7 +52,6 @@
                 <% } %>
                 <div>
                   <div style="font-weight:600;color:var(--fg)"><%= r.name_ar %></div>
-                  <% if (r.name_en) { %><div class="small"><%= r.name_en %></div><% } %>
                 </div>
               </div>
             </td>
@@ -98,23 +97,12 @@
       <form method="post" action="/items" enctype="multipart/form-data" id="addItemForm">
         <div class="form-row two-col">
           <div class="form-group">
-            <label>الاسم العربي</label>
+            <label>الاسم</label>
             <input name="name_ar" required placeholder="مثال: مفك براغي">
           </div>
           <div class="form-group">
-            <label>الاسم الإنجليزي (اختياري)</label>
-            <input name="name_en" placeholder="Example: Screwdriver">
-          </div>
-        </div>
-
-        <div class="form-row two-col">
-          <div class="form-group">
             <label>رمز الغرض</label>
             <input name="code" required placeholder="مثال: ITM-000123">
-          </div>
-          <div class="form-group">
-            <label>الباركود (اختياري)</label>
-            <input name="barcode" placeholder="رقم الباركود">
           </div>
         </div>
 
