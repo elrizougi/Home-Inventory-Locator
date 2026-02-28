@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home Inventory Locator</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/html5-qrcode" defer></script>
+</head>
+<body>
+  <header>
+    <div class="container topbar">
+      <nav>
+        <a href="/">Home</a>
+        <a href="/search">Search</a>
+        <a href="/quick-move">Quick Move</a>
+        <a href="/items/new">Add Item</a>
+        <a href="/locations">Locations</a>
+        <a href="/admin/reports">Reports</a>
+        <a href="/report-move" class="nowrap">Family Report Move</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="container">
+      <%- body %>
+    </div>
+  </main>
+</body>
+</html>

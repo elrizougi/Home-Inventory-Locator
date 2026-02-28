@@ -1,0 +1,79 @@
+<div style="margin-bottom:12px">
+  <button class="btn" type="button" onclick="toggleCreate()">إضافة موقع</button>
+</div>
+<div class="panel panel-wide" id="createCard" style="display:none">
+  <h3>إنشاء موقع</h3>
+  <form method="post" action="/locations/create" class="grid-2">
+    <div>
+      <label>المنطقة</label>
+      <input name="area" placeholder="مثال: HOME-STORE" required>
+    </div>
+    <div>
+      <label>الرف</label>
+      <input name="shelf" placeholder="مثال: S1" required>
+    </div>
+    <div>
+      <label>الصندوق</label>
+      <input name="bin" placeholder="مثال: B03" required>
+    </div>
+    <div style="grid-column: 1 / -1;">
+      <button class="btn btn-primary" type="submit">إنشاء</button>
+    </div>
+  </form>
+</div>
+<div class="panel panel-wide" style="margin-top:12px">
+  <h3>المواقع الحالية</h3>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>المنطقة</th>
+        <th>الرف</th>
+        <th>الصندوق</th>
+        <th>الرمز</th>
+        <th>إجراءات</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% locations.forEach(l => { %>
+        <tr>
+          <td><%= l.area %></td>
+          <td><%= l.shelf %></td>
+          <td><%= l.bin %></td>
+          <td><strong><%= l.label %></strong></td>
+          <td>
+            <button class="btn-icon" type="button" onclick="toggleEdit('<%= l._id %>')">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M4 20h4l9-9-4-4-9 9v4zM14 6l4 4" stroke-width="2"/></svg>
+            </button>
+            <form method="post" action="/locations/<%= l._id %>/delete" style="display:inline-block;margin-right:6px">
+              <button class="btn-icon btn-danger" type="submit">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M6 7h12M9 7V5h6v2M8 9v9M12 9v9M16 9v9" stroke-width="2"/></svg>
+              </button>
+            </form>
+          </td>
+        </tr>
+        <tr id="edit_<%= l._id %>" style="display:none">
+          <td colspan="5">
+            <form method="post" action="/locations/<%= l._id %>/update" class="grid-2">
+              <input name="area" value="<%= l.area %>">
+              <input name="shelf" value="<%= l.shelf %>">
+              <input name="bin" value="<%= l.bin %>">
+              <div style="grid-column: 1 / -1;">
+                <button class="btn btn-primary" type="submit">حفظ</button>
+              </div>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<script>
+  function toggleCreate() {
+    const el = document.getElementById('createCard');
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  }
+  function toggleEdit(id) {
+    const el = document.getElementById('edit_' + id);
+    el.style.display = el.style.display === 'none' ? '' : 'none';
+  }
+</script>

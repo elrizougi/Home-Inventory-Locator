@@ -1,0 +1,34 @@
+<form method="post" action="/quick-move">
+  <label>رمز الغرض أو الباركود</label>
+  <input id="item_code" name="item_code" placeholder="امسح أو اكتب رمز الغرض">
+  <button class="qr-btn" type="button" onclick="startScan('item_code')">مسح QR للغرض</button>
+  <div id="scan_item_code" class="scan-area" style="display:none"></div>
+
+  <label>رمز الموقع (مثل HOME-STORE-S1-B03)</label>
+  <input id="location_label" name="location_label" placeholder="امسح أو اكتب رمز الموقع">
+  <button class="qr-btn" type="button" onclick="startScan('location_label')">مسح QR للموقع</button>
+  <div id="scan_location_label" class="scan-area" style="display:none"></div>
+
+  <label>الفاعل (اختياري)</label>
+  <input name="actor" placeholder="مثال: أنا / محمد / سارة">
+
+  <button class="btn btn-primary" type="submit">حفظ النقل</button>
+</form>
+<script>
+  let scanners = {};
+  async function startScan(field) {
+    const targetDiv = document.getElementById('scan_' + field);
+    targetDiv.style.display = 'block';
+    if (scanners[field]) return;
+    scanners[field] = new Html5Qrcode('scan_' + field);
+    scanners[field].start({ facingMode: "environment" }, { fps: 10, qrbox: 250 },
+      (decodedText) => { document.getElementById(field).value = decodedText; stopScan(field); },
+      () => {}
+    ).catch(err => { console.error(err); });
+  }
+  function stopScan(field) {
+    const sc = scanners[field];
+    if (!sc) return;
+    sc.stop().then(() => { sc.clear(); scanners[field] = null; document.getElementById('scan_' + field).style.display = 'none'; });
+  }
+</script>

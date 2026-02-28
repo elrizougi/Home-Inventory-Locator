@@ -1,0 +1,39 @@
+<div class="panel panel-wide">
+  <div class="toolbar">
+    <div class="actions">
+      <a class="btn btn-primary" href="/items/new">إضافة غرض</a>
+      <button class="btn-icon" type="button" title="فلترة">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M7 12h10M10 18h4" stroke-width="2"/></svg>
+      </button>
+    </div>
+    <form class="searchbar" method="get" action="/search">
+      <input type="text" name="q" value="<%= q %>" placeholder="ابحث بالرمز أو الاسم...">
+      <button class="btn btn-outline" type="submit">بحث</button>
+    </form>
+  </div>
+  <% if (results && results.length > 0) { %>
+    <% results.forEach(r => { %>
+      <div class="result">
+        <div>
+          <% if (r.image_path) { %>
+            <img src="/<%= r.image_path %>" alt="الغرض">
+          <% } else { %>
+            <img src="https://via.placeholder.com/96x96?text=No+Image" alt="no image">
+          <% } %>
+        </div>
+        <div>
+          <div><strong><%= r.name_ar %></strong> <span class="small">(<%= r.code %>)</span></div>
+          <div class="small"><%= r.name_en || '' %></div>
+          <div>الموقع: <strong><%= r.location_label || '-' %></strong></div>
+          <div>الحالة: <span class="badge <%= r.status_info.cls %>"><%= r.status_info.label %></span></div>
+          <div class="small">آخر تحقق: <%= r.last_verified_fmt %></div>
+          <div style="margin-top:8px">
+            <a class="btn btn-outline" href="/items/<%= r.id %>/edit">تعديل</a>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+  <% } else { %>
+    <div class="empty-state">لا توجد نتائج حاليًا</div>
+  <% } %>
+</div>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Search Items</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body>
+  <header>
+    <div class="container topbar">
+      <nav>
+        <a href="/">Home</a>
+        <a href="/search">Search</a>
+        <a href="/quick-move">Quick Move</a>
+        <a href="/items/new">Add Item</a>
+        <a href="/locations">Locations</a>
+        <a href="/admin/reports">Reports</a>
+        <a href="/report-move" class="nowrap">Family Report Move</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="container">
+      <h1>Search</h1>
+      <form method="get" action="/search">
+        <label>Search by code, barcode, or name (Arabic/English)</label>
+        <input type="text" name="q" value="<%= q %>" placeholder="e.g., ITM-000001 or مفك">
+        <button class="btn" type="submit">Search</button>
+      </form>
+      <% if (results && results.length > 0) { %>
+        <h2>Results</h2>
+        <% results.forEach(r => { %>
+          <div class="card result">
+            <div>
+              <% if (r.image_path) { %>
+                <img src="/<%= r.image_path %>" alt="item">
+              <% } else { %>
+                <img src="https://via.placeholder.com/96x96?text=No+Image" alt="no image">
+              <% } %>
+            </div>
+            <div>
+              <div><strong><%= r.name_ar %></strong> <span class="small">(<%= r.code %>)</span></div>
+              <div class="small"><%= r.name_en || '' %></div>
+              <div>Location: <strong><%= r.location_label || '-' %></strong></div>
+              <div>Status: <span class="badge <%= r.status_info.cls %>"><%= r.status_info.label %></span></div>
+              <div class="small">Last verified: <%= r.last_verified_fmt %></div>
+              <div style="margin-top:8px">
+                <a class="btn" href="/items/<%= r.id %>/edit">Edit</a>
+              </div>
+            </div>
+          </div>
+        <% }) %>
+      <% } else if (q) { %>
+        <p>No results.</p>
+      <% } %>
+    </div>
+  </main>
+</body>
+</html>

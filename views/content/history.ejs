@@ -1,0 +1,18 @@
+<div class="panel panel-wide">
+  <h3>السجل</h3>
+  <table class="table">
+    <thead><tr><th>الغرض</th><th>من</th><th>إلى</th><th>الحالة</th><th>بواسطة</th><th>التوقيت</th></tr></thead>
+    <tbody>
+      <% moves.forEach(m => { %>
+        <tr>
+          <td><%= m.item_code %></td>
+          <td><%= m.from_label || '-' %></td>
+          <td><%= m.to_label || '-' %></td>
+          <td><%= m.status_after %></td>
+          <td><%= m.actor || '-' %></td>
+          <td><%= m.timestamp_fmt %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>

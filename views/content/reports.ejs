@@ -1,0 +1,27 @@
+<div class="panel panel-wide">
+  <h3>بلاغات الأسرة</h3>
+  <table class="table">
+    <thead><tr><th>الغرض</th><th>الموقع المقترح</th><th>الحالة</th><th>بواسطة</th><th>الوقت</th><th></th></tr></thead>
+    <tbody>
+      <% reports.forEach(r => { %>
+        <tr>
+          <td><%= r.item_code %></td>
+          <td><%= r.proposed_label %></td>
+          <td><span class="badge <%= r.status_class %>"><%= r.status_ar %></span></td>
+          <td><%= r.actor || '-' %></td>
+          <td><%= r.timestamp %></td>
+          <td>
+            <% if (r.status === 'PENDING') { %>
+              <form method="post" action="/reports/<%= r._id %>/approve" style="display:inline-block;margin-left:6px">
+                <button class="btn" type="submit">اعتماد</button>
+              </form>
+              <form method="post" action="/reports/<%= r._id %>/reject" style="display:inline-block">
+                <button class="btn" type="submit">رفض</button>
+              </form>
+            <% } %>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>

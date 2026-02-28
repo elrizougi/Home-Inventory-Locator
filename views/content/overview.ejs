@@ -1,0 +1,55 @@
+<div class="cards">
+  <div class="card stat">
+    <div class="circle-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h16" stroke-width="2"/></svg></div>
+    <div class="value"><%= stats.itemsTotal %></div>
+    <div class="label">إجمالي الأغراض</div>
+  </div>
+  <div class="card stat">
+    <div class="circle-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14" stroke-width="2"/></svg></div>
+    <div class="value"><%= stats.itemsUnconfirmed %></div>
+    <div class="label">غير مؤكدة</div>
+  </div>
+  <div class="card stat">
+    <div class="circle-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z" stroke-width="2"/></svg></div>
+    <div class="value"><%= stats.locations %></div>
+    <div class="label">المواقع</div>
+  </div>
+  <div class="card stat">
+    <div class="circle-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 8v5l4 2" stroke-width="2"/></svg></div>
+    <div class="value"><%= stats.movesToday %></div>
+    <div class="label">حركات اليوم</div>
+  </div>
+</div>
+<div class="grid-2" style="margin-top:12px">
+  <div class="card">
+    <h3>آخر الأغراض المضافة</h3>
+    <table class="table">
+      <thead><tr><th>الغرض</th><th>الموقع</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <% latestItems.forEach(i => { %>
+          <tr>
+            <td><strong><%= i.name_ar %></strong> <span class="small">(<%= i.code %>)</span></td>
+            <td><%= i.location_label || '-' %></td>
+            <td><span class="badge <%= i.status_info.cls %>"><%= i.status_info.label %></span></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h3>أحدث الحركات</h3>
+    <table class="table">
+      <thead><tr><th>الغرض</th><th>إلى</th><th>بواسطة</th><th>الوقت</th></tr></thead>
+      <tbody>
+        <% latestMoves.forEach(m => { %>
+          <tr>
+            <td><%= m.item_code %></td>
+            <td><%= m.to_label %></td>
+            <td><%= m.actor || '-' %></td>
+            <td><%= m.timestamp_fmt %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>

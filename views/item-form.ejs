@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= item ? 'Edit Item' : 'Add Item' %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header>
+    <div class="container topbar">
+      <nav>
+        <a href="/">Home</a>
+        <a href="/search">Search</a>
+        <a href="/quick-move">Quick Move</a>
+        <a href="/items/new">Add Item</a>
+        <a href="/locations">Locations</a>
+        <a href="/admin/reports">Reports</a>
+        <a href="/report-move" class="nowrap">Family Report Move</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="container">
+      <h1><%= item ? 'Edit Item' : 'Add Item' %></h1>
+      <form method="post" action="<%= item ? '/items/' + item.id : '/items' %>" enctype="multipart/form-data">
+        <label>Item Code</label>
+        <input name="code" value="<%= item ? item.code : '' %>" required placeholder="e.g., ITM-000123">
+        <label>Arabic Name</label>
+        <input name="name_ar" value="<%= item ? item.name_ar : '' %>" required>
+        <label>English Name (optional)</label>
+        <input name="name_en" value="<%= item ? (item.name_en || '') : '' %>">
+        <label>Category</label>
+        <input name="category" value="<%= item ? (item.category || '') : '' %>">
+        <label>Notes</label>
+        <textarea name="notes"><%= item ? (item.notes || '') : '' %></textarea>
+        <label>Barcode (optional)</label>
+        <input name="barcode" value="<%= item ? (item.barcode || '') : '' %>">
+        <label>Image Upload</label>
+        <input type="file" name="image" accept="image/*">
+        <% if (item && item.image_path) { %>
+          <div class="card"><img src="/<%= item.image_path %>" alt="item" style="width:160px;height:160px;object-fit:cover;border-radius:8px"></div>
+        <% } %>
+        <div class="grid-2">
+          <div>
+            <label>Current Location</label>
+            <select name="location_id">
+              <option value="">-</option>
+              <% locations.forEach(l => { %>
+                <option value="<%= l.id %>" <%= item && item.location_id === l.id ? 'selected' : '' %>><%= l.label %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div>
+            <label>Status</label>
+            <select name="status">
+              <option value="CONFIRMED" <%= item && item.status === 'CONFIRMED' ? 'selected' : '' %>>CONFIRMED</option>
+              <option value="UNCONFIRMED" <%= !item || item.status === 'UNCONFIRMED' ? 'selected' : '' %>>UNCONFIRMED</option>
+              <option value="MISSING" <%= item && item.status === 'MISSING' ? 'selected' : '' %>>MISSING</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn" type="submit"><%= item ? 'Save Changes' : 'Create Item' %></button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>
