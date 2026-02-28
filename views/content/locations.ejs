@@ -9,6 +9,16 @@
   </button>
 </div>
 
+<div class="search-container">
+  <button class="filter-btn" type="button" title="فلترة">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M7 12h10M10 18h4" stroke-width="2"/></svg>
+  </button>
+  <div class="search-box">
+    <svg class="search-icon" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6" stroke-width="2"/><path d="M20 20l-4.5-4.5" stroke-width="2"/></svg>
+    <input type="text" id="liveSearchLocations" placeholder="البحث عن موقع بالمنطقة أو الرمز..." autocomplete="off">
+  </div>
+</div>
+
 <div class="panel" id="createCard" style="display:none; margin-bottom: 20px;">
   <div class="section-title">إنشاء موقع جديد</div>
   <form method="post" action="/locations/create">
@@ -36,8 +46,8 @@
   </form>
 </div>
 
-<div class="table-container">
-  <table class="table">
+<div class="table-container" id="locationsTableContainer">
+  <table class="table" id="locationsTable">
     <thead>
       <tr>
         <th>المنطقة</th>
@@ -52,7 +62,7 @@
         <tr><td colspan="5" class="empty-state">لا توجد مواقع حتى الآن</td></tr>
       <% } %>
       <% locations.forEach(l => { %>
-        <tr>
+        <tr data-search="<%= l.area.toLowerCase() %> <%= l.shelf.toLowerCase() %> <%= l.bin.toLowerCase() %> <%= l.label.toLowerCase() %>">
           <td style="font-weight:600;color:var(--fg)"><%= l.area %></td>
           <td><%= l.shelf %></td>
           <td><%= l.bin %></td>
@@ -70,7 +80,7 @@
             </div>
           </td>
         </tr>
-        <tr id="edit_<%= l._id %>" style="display:none">
+        <tr id="edit_<%= l._id %>" class="edit-row" style="display:none">
           <td colspan="5" style="background: var(--bg-elevated); padding: 16px;">
             <form method="post" action="/locations/<%= l._id %>/update" style="display:grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 12px; align-items: end;">
               <div class="form-group">
@@ -95,6 +105,12 @@
     </tbody>
   </table>
 </div>
+<div class="table-container" id="noLocResults" style="display:none">
+  <div class="empty-state">
+    <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6" stroke-width="2"/><path d="M20 20l-4.5-4.5" stroke-width="2"/></svg>
+    <div>لا توجد مواقع مطابقة</div>
+  </div>
+</div>
 
 <script>
   function toggleCreate() {
@@ -105,4 +121,30 @@
     var el = document.getElementById('edit_' + id);
     el.style.display = el.style.display === 'none' ? '' : 'none';
   }
+
+  (function() {
+    var input = document.getElementById('liveSearchLocations');
+    if (!input) return;
+    input.addEventListener('input', function() {
+      var q = this.value.trim().toLowerCase();
+      var table = document.getElementById('locationsTable');
+      var noResults = document.getElementById('noLocResults');
+      var container = document.getElementById('locationsTableContainer');
+      if (!table) return;
+      var rows = table.querySelectorAll('tbody tr[data-search]');
+      var visible = 0;
+      rows.forEach(function(row) {
+        var data = row.getAttribute('data-search') || '';
+        var match = !q || data.indexOf(q) !== -1;
+        row.style.display = match ? '' : 'none';
+        var editRow = row.nextElementSibling;
+        if (editRow && editRow.classList.contains('edit-row')) {
+          if (!match) editRow.style.display = 'none';
+        }
+        if (match) visible++;
+      });
+      if (noResults) noResults.style.display = visible === 0 ? '' : 'none';
+      if (container) container.style.display = visible === 0 ? 'none' : '';
+    });
+  })();
 </script>
