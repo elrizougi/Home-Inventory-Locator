@@ -131,13 +131,7 @@ app.get('/', async (req, res) => {
 
 app.get('/search', async (req, res) => {
   const q = (req.query.q || '').trim();
-  let items = [];
-  if (q) {
-    const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    items = await db.items.find({ $or: [{ code: regex }, { barcode: regex }, { name_ar: regex }, { name_en: regex }, { category: regex }] }).sort({ name_ar: 1 });
-  } else {
-    items = await db.items.find({}).sort({ _id: -1 });
-  }
+  const items = await db.items.find({}).sort({ _id: -1 });
   const results = await Promise.all(items.map(async it => {
     normalizeImages(it);
     return {

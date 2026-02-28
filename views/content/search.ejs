@@ -9,21 +9,19 @@
   </button>
 </div>
 
-<form method="get" action="/search">
-  <div class="search-container">
-    <button class="filter-btn" type="button" title="فلترة">
-      <svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M7 12h10M10 18h4" stroke-width="2"/></svg>
-    </button>
-    <div class="search-box">
-      <svg class="search-icon" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6" stroke-width="2"/><path d="M20 20l-4.5-4.5" stroke-width="2"/></svg>
-      <input type="text" name="q" value="<%= q %>" placeholder="البحث عن غرض بالرمز أو الاسم...">
-    </div>
+<div class="search-container">
+  <button class="filter-btn" type="button" title="فلترة">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M7 12h10M10 18h4" stroke-width="2"/></svg>
+  </button>
+  <div class="search-box">
+    <svg class="search-icon" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6" stroke-width="2"/><path d="M20 20l-4.5-4.5" stroke-width="2"/></svg>
+    <input type="text" id="liveSearch" value="<%= q %>" placeholder="البحث عن غرض بالرمز أو الاسم..." autocomplete="off">
   </div>
-</form>
+</div>
 
 <% if (results && results.length > 0) { %>
   <div class="table-container">
-    <table class="table">
+    <table class="table" id="itemsTable">
       <thead>
         <tr>
           <th>الغرض</th>
@@ -36,7 +34,7 @@
       </thead>
       <tbody>
         <% results.forEach(r => { %>
-          <tr>
+          <tr data-search="<%= (r.name_ar || '').toLowerCase() %> <%= (r.name_en || '').toLowerCase() %> <%= (r.code || '').toLowerCase() %> <%= (r.barcode || '').toLowerCase() %> <%= (r.location_label || '').toLowerCase() %> <%= (r.category || '').toLowerCase() %>">
             <td>
               <div style="display: flex; align-items: center; gap: 12px;">
                 <% var imgs = r.images || []; %>
@@ -69,6 +67,12 @@
         <% }) %>
       </tbody>
     </table>
+  </div>
+  <div class="table-container" id="noResults" style="display:none">
+    <div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6" stroke-width="2"/><path d="M20 20l-4.5-4.5" stroke-width="2"/></svg>
+      <div>لا توجد نتائج مطابقة</div>
+    </div>
   </div>
 <% } else { %>
   <div class="table-container">
@@ -185,6 +189,31 @@
 <script>
 var lbImages = [];
 var lbIndex = 0;
+
+(function() {
+  var input = document.getElementById('liveSearch');
+  if (!input) return;
+  input.addEventListener('input', function() {
+    var q = this.value.trim().toLowerCase();
+    var table = document.getElementById('itemsTable');
+    var noResults = document.getElementById('noResults');
+    if (!table) return;
+    var rows = table.querySelectorAll('tbody tr');
+    var visible = 0;
+    rows.forEach(function(row) {
+      var data = row.getAttribute('data-search') || '';
+      var match = !q || data.indexOf(q) !== -1;
+      row.style.display = match ? '' : 'none';
+      if (match) visible++;
+    });
+    if (noResults) {
+      noResults.style.display = visible === 0 ? '' : 'none';
+    }
+    if (table.closest('.table-container')) {
+      table.closest('.table-container').style.display = visible === 0 ? 'none' : '';
+    }
+  });
+})();
 
 function openModal(id) {
   document.getElementById(id).classList.add('active');
