@@ -43,9 +43,9 @@ async function initDb() {
     const sampleLoc = await db.locations.findOne({ label: 'HOME-STORE-S1-B01' });
     const now = dayjs().toISOString();
     await db.items.insert([
-      { code: 'ITM-000001', name_ar: 'مفك براغي', name_en: 'Screwdriver', category: 'Tools', notes: '', barcode: '123456789012', image_path: null, location_id: sampleLoc?._id || null, status: 'CONFIRMED', last_verified_at: now },
-      { code: 'ITM-000002', name_ar: 'شاحن هاتف', name_en: 'Phone Charger', category: 'Electronics', notes: '', barcode: null, image_path: null, location_id: sampleLoc?._id || null, status: 'UNCONFIRMED', last_verified_at: null },
-      { code: 'ITM-000003', name_ar: 'كتاب رواية', name_en: 'Novel Book', category: 'Books', notes: 'طبعة قديمة', barcode: null, image_path: null, location_id: null, status: 'MISSING', last_verified_at: null },
+      { code: 'ITM-000001', name_ar: 'مفك براغي', name_en: 'Screwdriver', category: 'Tools', notes: '', barcode: '123456789012', images: [], location_id: sampleLoc?._id || null, status: 'CONFIRMED', last_verified_at: now },
+      { code: 'ITM-000002', name_ar: 'شاحن هاتف', name_en: 'Phone Charger', category: 'Electronics', notes: '', barcode: null, images: [], location_id: sampleLoc?._id || null, status: 'UNCONFIRMED', last_verified_at: null },
+      { code: 'ITM-000003', name_ar: 'كتاب رواية', name_en: 'Novel Book', category: 'Books', notes: 'طبعة قديمة', barcode: null, images: [], location_id: null, status: 'MISSING', last_verified_at: null },
     ]);
   }
 }
@@ -63,11 +63,22 @@ const storage = multer.diskStorage({
   filename: (req, file, cb) => {
     const ext = path.extname(file.originalname);
     const base = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '');
-    const fname = `${base}-${Date.now()}${ext || '.png'}`;
+    const fname = `${base}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}${ext || '.png'}`;
     cb(null, fname);
   }
 });
 const upload = multer({ storage });
+
+function normalizeImages(item) {
+  if (!item) return item;
+  if (item.images && Array.isArray(item.images)) return item;
+  if (item.image_path) {
+    item.images = [item.image_path];
+  } else {
+    item.images = [];
+  }
+  return item;
+}
 
 function statusBadge(status) {
   switch ((status || '').toUpperCase()) {
@@ -99,11 +110,14 @@ app.get('/', async (req, res) => {
   const startOfDay = dayjs().startOf('day').toISOString();
   const movesToday = await db.moves.count({ timestamp: { $gte: startOfDay } });
   const latestItemsRaw = await db.items.find({}).sort({ _id: -1 }).limit(5);
-  const latestItems = await Promise.all(latestItemsRaw.map(async i => ({
-    ...i,
-    location_label: await getLocationLabelById(i.location_id),
-    status_info: statusBadge(i.status)
-  })));
+  const latestItems = await Promise.all(latestItemsRaw.map(async i => {
+    normalizeImages(i);
+    return {
+      ...i,
+      location_label: await getLocationLabelById(i.location_id),
+      status_info: statusBadge(i.status)
+    };
+  }));
   const latestMovesRaw = await db.moves.find({}).sort({ timestamp: -1 }).limit(5);
   const latestMoves = await Promise.all(latestMovesRaw.map(async m => {
     const item = await db.items.findOne({ _id: m.item_id });
@@ -129,16 +143,22 @@ app.get('/search', async (req, res) => {
       const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       items = await db.items.find({ $or: [{ name_ar: regex }, { name_en: regex }] }).sort({ name_ar: 1 });
     }
+  } else {
+    items = await db.items.find({}).sort({ _id: -1 });
   }
-  const results = await Promise.all(items.map(async it => ({
-    ...it,
-    id: it._id,
-    location_label: await getLocationLabelById(it.location_id),
-    status_info: statusBadge(it.status),
-    last_verified_fmt: it.last_verified_at ? dayjs(it.last_verified_at).format('YYYY-MM-DD HH:mm') : '-'
-  })));
-  req.app.render('content/search', { q, results }, (err, html) => {
-    res.render('layout-dashboard', { title: 'البحث', active: 'search', content: html });
+  const results = await Promise.all(items.map(async it => {
+    normalizeImages(it);
+    return {
+      ...it,
+      id: it._id,
+      location_label: await getLocationLabelById(it.location_id),
+      status_info: statusBadge(it.status),
+      last_verified_fmt: it.last_verified_at ? dayjs(it.last_verified_at).format('YYYY-MM-DD HH:mm') : '-'
+    };
+  }));
+  const locations = await db.locations.find({}).sort({ area: 1, shelf: 1, bin: 1 });
+  req.app.render('content/search', { q, results, locations }, (err, html) => {
+    res.render('layout-dashboard', { title: 'الأغراض', active: 'search', content: html });
   });
 });
 
@@ -172,16 +192,16 @@ app.get('/items/new', async (req, res) => {
   });
 });
 
-app.post('/items', upload.single('image'), async (req, res) => {
+app.post('/items', upload.array('images', 10), async (req, res) => {
   const { code, name_ar, name_en, category, notes, barcode, location_id, status } = req.body;
-  const image_path = req.file ? path.join('uploads', req.file.filename) : null;
+  const images = req.files ? req.files.map(f => path.join('uploads', f.filename)) : [];
   const last_verified_at = status === 'CONFIRMED' ? dayjs().toISOString() : null;
   try {
     if (!location_id) return res.status(400).send('يجب تحديد الموقع للغرض الجديد');
     const loc = await db.locations.findOne({ _id: location_id });
     if (!loc) return res.status(404).send('الموقع غير موجود');
-    await db.items.insert({ code, name_ar, name_en: name_en || null, category: category || null, notes: notes || null, barcode: barcode || null, image_path, location_id, status: status || 'UNCONFIRMED', last_verified_at });
-    res.redirect(`/search?q=${encodeURIComponent(code)}`);
+    await db.items.insert({ code, name_ar, name_en: name_en || null, category: category || null, notes: notes || null, barcode: barcode || null, images, location_id, status: status || 'UNCONFIRMED', last_verified_at });
+    res.redirect('/search');
   } catch (e) {
     res.status(400).send(`Error: ${e.message}`);
   }
@@ -190,25 +210,42 @@ app.post('/items', upload.single('image'), async (req, res) => {
 app.get('/items/:id/edit', async (req, res) => {
   const item = await db.items.findOne({ _id: req.params.id });
   if (!item) return res.status(404).send('Item not found');
+  normalizeImages(item);
   const locations = await db.locations.find({}).sort({ area: 1, shelf: 1, bin: 1 });
   req.app.render('content/item-form', { item, locations }, (err, html) => {
     res.render('layout-dashboard', { title: 'تعديل غرض', active: 'add', content: html });
   });
 });
 
-app.post('/items/:id', upload.single('image'), async (req, res) => {
+app.post('/items/:id', upload.array('images', 10), async (req, res) => {
   const { code, name_ar, name_en, category, notes, barcode, location_id, status } = req.body;
   const id = req.params.id;
   const existing = await db.items.findOne({ _id: id });
   if (!existing) return res.status(404).send('Item not found');
-  const image_path = req.file ? path.join('uploads', req.file.filename) : existing.image_path;
+  normalizeImages(existing);
+  let keepImages = req.body.keep_images || [];
+  if (typeof keepImages === 'string') keepImages = [keepImages];
+  const existingKept = existing.images.filter(img => keepImages.includes(img));
+  const newImages = req.files ? req.files.map(f => path.join('uploads', f.filename)) : [];
+  const images = [...existingKept, ...newImages];
   const last_verified_at = status === 'CONFIRMED' ? dayjs().toISOString() : existing.last_verified_at;
   try {
-    await db.items.update({ _id: id }, { $set: { code, name_ar, name_en: name_en || null, category: category || null, notes: notes || null, barcode: barcode || null, image_path, location_id: location_id || null, status: status || 'UNCONFIRMED', last_verified_at } });
-    res.redirect(`/search?q=${encodeURIComponent(code)}`);
+    await db.items.update({ _id: id }, { $set: { code, name_ar, name_en: name_en || null, category: category || null, notes: notes || null, barcode: barcode || null, images, location_id: location_id || null, status: status || 'UNCONFIRMED', last_verified_at } });
+    res.redirect('/search');
   } catch (e) {
     res.status(400).send(`Error: ${e.message}`);
   }
+});
+
+app.post('/items/:id/delete-image', express.json(), async (req, res) => {
+  const id = req.params.id;
+  const { image_path } = req.body;
+  const item = await db.items.findOne({ _id: id });
+  if (!item) return res.status(404).json({ error: 'Item not found' });
+  normalizeImages(item);
+  const images = item.images.filter(img => img !== image_path);
+  await db.items.update({ _id: id }, { $set: { images } });
+  res.json({ success: true, images });
 });
 
 app.get('/locations', async (req, res) => {
@@ -252,6 +289,7 @@ app.post('/locations/:id/delete', async (req, res) => {
     res.status(400).send(`Error: ${e.message}`);
   }
 });
+
 app.get('/report-move', (req, res) => {
   req.app.render('content/quick-move', {}, (err, html) => {
     res.render('layout-dashboard', { title: 'بلاغ نقل للأسرة', active: 'family', content: html });
@@ -329,6 +367,7 @@ app.get('/history', async (req, res) => {
     res.render('layout-dashboard', { title: 'السجل', active: 'history', content: html });
   });
 });
+
 app.listen(PORT, () => {
   console.log(`Home Inventory Locator running at http://localhost:${PORT}/`);
 });

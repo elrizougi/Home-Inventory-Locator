@@ -1,12 +1,12 @@
 <div class="page-header">
   <div class="page-info">
-    <div class="page-title">البحث</div>
-    <div class="page-subtitle">ابحث عن الأغراض بالرمز أو الباركود أو الاسم</div>
+    <div class="page-title">الأغراض</div>
+    <div class="page-subtitle">إدارة جميع الأغراض في المخزون</div>
   </div>
-  <a class="btn btn-primary btn-pill" href="/items/new">
+  <button class="btn btn-primary btn-pill" type="button" onclick="openModal('addItemModal')">
     <svg viewBox="0 0 24 24" fill="none" width="18" height="18" stroke="currentColor"><path d="M12 5v14M5 12h14" stroke-width="2"/></svg>
     إضافة غرض جديد
-  </a>
+  </button>
 </div>
 
 <form method="get" action="/search">
@@ -16,7 +16,7 @@
     </button>
     <div class="search-box">
       <svg class="search-icon" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6" stroke-width="2"/><path d="M20 20l-4.5-4.5" stroke-width="2"/></svg>
-      <input type="text" name="q" value="<%= q %>" placeholder="البحث عن غرض أو موظف...">
+      <input type="text" name="q" value="<%= q %>" placeholder="البحث عن غرض بالرمز أو الاسم...">
     </div>
   </div>
 </form>
@@ -39,10 +39,16 @@
           <tr>
             <td>
               <div style="display: flex; align-items: center; gap: 12px;">
-                <% if (r.image_path) { %>
-                  <img src="/<%= r.image_path %>" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover;border:1px solid var(--border)">
+                <% var imgs = r.images || []; %>
+                <% if (imgs.length > 0) { %>
+                  <div class="thumb-stack" onclick="openLightbox(<%= JSON.stringify(imgs) %>, 0)">
+                    <img src="/<%= imgs[0] %>" alt="" class="thumb-img">
+                    <% if (imgs.length > 1) { %>
+                      <span class="thumb-count">+<%= imgs.length - 1 %></span>
+                    <% } %>
+                  </div>
                 <% } else { %>
-                  <div style="width:40px;height:40px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;">
+                  <div class="thumb-placeholder">
                     <svg viewBox="0 0 24 24" fill="none" width="18" height="18"><path d="M20 7H4a1 1 0 00-1 1v8a1 1 0 001 1h16a1 1 0 001-1V8a1 1 0 00-1-1z" stroke="var(--muted)" stroke-width="2"/></svg>
                   </div>
                 <% } %>
@@ -68,7 +74,189 @@
   <div class="table-container">
     <div class="empty-state">
       <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6" stroke-width="2"/><path d="M20 20l-4.5-4.5" stroke-width="2"/></svg>
-      <div>لا توجد نتائج حاليًا</div>
+      <div>لا توجد أغراض حاليًا</div>
     </div>
   </div>
 <% } %>
+
+<div class="modal-overlay" id="addItemModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">إضافة غرض جديد</div>
+        <div class="modal-subtitle">أدخل بيانات الغرض الجديد لإضافته للمخزون</div>
+      </div>
+      <button class="modal-close" type="button" onclick="closeModal('addItemModal')">
+        <svg viewBox="0 0 24 24" fill="none" width="20" height="20" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12" stroke-width="2"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <form method="post" action="/items" enctype="multipart/form-data" id="addItemForm">
+        <div class="form-row two-col">
+          <div class="form-group">
+            <label>الاسم العربي</label>
+            <input name="name_ar" required placeholder="مثال: مفك براغي">
+          </div>
+          <div class="form-group">
+            <label>الاسم الإنجليزي (اختياري)</label>
+            <input name="name_en" placeholder="Example: Screwdriver">
+          </div>
+        </div>
+
+        <div class="form-row two-col">
+          <div class="form-group">
+            <label>رمز الغرض</label>
+            <input name="code" required placeholder="مثال: ITM-000123">
+          </div>
+          <div class="form-group">
+            <label>الباركود (اختياري)</label>
+            <input name="barcode" placeholder="رقم الباركود">
+          </div>
+        </div>
+
+        <div class="form-row two-col">
+          <div class="form-group">
+            <label>الفئة</label>
+            <input name="category" placeholder="مثال: أدوات، إلكترونيات">
+          </div>
+          <div class="form-group">
+            <label>الصور</label>
+            <div class="upload-zone" onclick="document.getElementById('modal-images-input').click()">
+              <svg viewBox="0 0 24 24" fill="none" width="24" height="24" stroke="currentColor"><path d="M12 5v14M5 12h14" stroke-width="2"/></svg>
+              <span>اضغط لرفع الصور</span>
+            </div>
+            <input type="file" name="images" id="modal-images-input" accept="image/*" multiple style="display:none" onchange="previewFiles(this, 'modal-preview')">
+            <div id="modal-preview" class="image-preview-grid"></div>
+          </div>
+        </div>
+
+        <div class="form-row two-col">
+          <div class="form-group">
+            <label>الموقع (مطلوب)</label>
+            <select name="location_id" required>
+              <option value="">اختر الموقع</option>
+              <% locations.forEach(l => { %>
+                <option value="<%= l._id %>"><%= l.label %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>الحالة</label>
+            <select name="status">
+              <option value="UNCONFIRMED">غير مؤكد</option>
+              <option value="CONFIRMED">مؤكد</option>
+              <option value="MISSING">مفقود</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>ملاحظات</label>
+            <textarea name="notes" placeholder="أضف ملاحظات إضافية هنا..." rows="3"></textarea>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" type="submit" form="addItemForm">
+        <svg viewBox="0 0 24 24" fill="none" width="18" height="18" stroke="currentColor"><path d="M5 12l5 5L20 7" stroke-width="2"/></svg>
+        حفظ
+      </button>
+      <button class="btn btn-outline" type="button" onclick="closeModal('addItemModal')">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox-overlay" id="lightbox" onclick="closeLightbox(event)">
+  <button class="lightbox-close" onclick="closeLightbox()">
+    <svg viewBox="0 0 24 24" fill="none" width="24" height="24" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12" stroke-width="2.5"/></svg>
+  </button>
+  <button class="lightbox-nav lightbox-prev" onclick="lightboxNav(-1, event)">
+    <svg viewBox="0 0 24 24" fill="none" width="28" height="28" stroke="currentColor"><path d="M9 5l7 7-7 7" stroke-width="2.5"/></svg>
+  </button>
+  <button class="lightbox-nav lightbox-next" onclick="lightboxNav(1, event)">
+    <svg viewBox="0 0 24 24" fill="none" width="28" height="28" stroke="currentColor"><path d="M15 5l-7 7 7 7" stroke-width="2.5"/></svg>
+  </button>
+  <img id="lightbox-img" src="" alt="">
+  <div class="lightbox-counter" id="lightbox-counter"></div>
+</div>
+
+<script>
+var lbImages = [];
+var lbIndex = 0;
+
+function openModal(id) {
+  document.getElementById(id).classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+function openLightbox(images, index) {
+  lbImages = images;
+  lbIndex = index || 0;
+  showLightboxImage();
+  document.getElementById('lightbox').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeLightbox(e) {
+  if (e && e.target !== e.currentTarget) return;
+  document.getElementById('lightbox').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+function lightboxNav(dir, e) {
+  if (e) { e.stopPropagation(); e.preventDefault(); }
+  lbIndex = (lbIndex + dir + lbImages.length) % lbImages.length;
+  showLightboxImage();
+}
+
+function showLightboxImage() {
+  document.getElementById('lightbox-img').src = '/' + lbImages[lbIndex];
+  var counter = document.getElementById('lightbox-counter');
+  if (lbImages.length > 1) {
+    counter.textContent = (lbIndex + 1) + ' / ' + lbImages.length;
+    counter.style.display = 'block';
+  } else {
+    counter.style.display = 'none';
+  }
+  document.querySelector('.lightbox-prev').style.display = lbImages.length > 1 ? 'flex' : 'none';
+  document.querySelector('.lightbox-next').style.display = lbImages.length > 1 ? 'flex' : 'none';
+}
+
+function previewFiles(input, containerId) {
+  var container = document.getElementById(containerId);
+  container.innerHTML = '';
+  var files = input.files;
+  for (var i = 0; i < files.length; i++) {
+    (function(file) {
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        var div = document.createElement('div');
+        div.className = 'preview-thumb';
+        div.innerHTML = '<img src="' + e.target.result + '" alt="">';
+        container.appendChild(div);
+      };
+      reader.readAsDataURL(file);
+    })(files[i]);
+  }
+}
+
+document.addEventListener('keydown', function(e) {
+  if (!document.getElementById('lightbox').classList.contains('active')) return;
+  if (e.key === 'Escape') closeLightbox();
+  if (e.key === 'ArrowLeft') lightboxNav(-1);
+  if (e.key === 'ArrowRight') lightboxNav(1);
+});
+
+document.querySelectorAll('.modal-overlay').forEach(function(overlay) {
+  overlay.addEventListener('click', function(e) {
+    if (e.target === overlay) closeModal(overlay.id);
+  });
+});
+</script>
