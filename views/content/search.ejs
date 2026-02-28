@@ -26,6 +26,7 @@
         <tr>
           <th>الغرض</th>
           <th>الرمز</th>
+          <th>الفئة</th>
           <th>الموقع</th>
           <th>الحالة</th>
           <th>آخر تحقق</th>
@@ -56,6 +57,7 @@
               </div>
             </td>
             <td class="small"><%= r.code %></td>
+            <td class="small"><%= r.category || '—' %></td>
             <td><strong><%= r.location_label || '—' %></strong></td>
             <td><span class="badge <%= r.status_info.cls %>"><%= r.status_info.label %></span></td>
             <td class="small"><%= r.last_verified_fmt %></td>
