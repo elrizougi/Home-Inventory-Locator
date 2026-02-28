@@ -181,7 +181,7 @@ aside.sidebar {
   margin-top: auto;
   border-top: 1px solid var(--border);
   padding-top: 12px;
-  color: var(--fg-secondary);
+  color: var(--red);
   font-family: inherit;
   font-size: inherit;
   font-weight: inherit;
@@ -189,14 +189,14 @@ aside.sidebar {
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   transition: all var(--transition);
-  background: none;
+  background: var(--red-soft);
   cursor: pointer;
   width: 100%;
 }
 
 .menu .logout-link:hover {
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--fg);
+  background: rgba(240, 100, 100, 0.22);
+  color: #ff7a7a;
 }
 
 .menu .logout-link .label {
@@ -213,18 +213,18 @@ aside.sidebar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255,255,255,0.03);
-  border: 1px solid var(--border);
+  background: rgba(240, 100, 100, 0.15);
+  border: 1px solid rgba(240, 100, 100, 0.25);
 }
 
 .menu .logout-link .icon svg {
   width: 18px;
   height: 18px;
-  stroke: var(--muted);
+  stroke: var(--red);
 }
 
 .menu .logout-link:hover .icon svg {
-  stroke: var(--red);
+  stroke: #ff7a7a;
 }
 
 .main {
