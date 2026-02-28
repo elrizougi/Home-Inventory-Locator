@@ -7,3 +7,13 @@ npm-debug.log*
 coverage/
 .DS_Store
 Thumbs.db
+dist/
+build/
+*.sqlite
+*.sqlite3
+.local/
+attached_assets/
+.cache/
+.upm/
+.replit
+replit.md

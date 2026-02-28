@@ -1,0 +1,13 @@
+node_modules
+.env
+.git
+.gitignore
+.local
+.cache
+.upm
+.replit
+replit.md
+attached_assets
+data
+*.md
+!package.json
