@@ -133,16 +133,8 @@ app.get('/search', async (req, res) => {
   const q = (req.query.q || '').trim();
   let items = [];
   if (q) {
-    const byCode = await db.items.findOne({ code: q });
-    const byBarcode = await db.items.findOne({ barcode: q });
-    if (byCode) {
-      items = [byCode];
-    } else if (byBarcode) {
-      items = [byBarcode];
-    } else {
-      const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      items = await db.items.find({ $or: [{ name_ar: regex }, { name_en: regex }] }).sort({ name_ar: 1 });
-    }
+    const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    items = await db.items.find({ $or: [{ code: regex }, { barcode: regex }, { name_ar: regex }, { name_en: regex }, { category: regex }] }).sort({ name_ar: 1 });
   } else {
     items = await db.items.find({}).sort({ _id: -1 });
   }
