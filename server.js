@@ -3,54 +3,23 @@ const fs = require('fs');
 const express = require('express');
 const multer = require('multer');
 const dayjs = require('dayjs');
-const Datastore = require('nedb-promises');
+const { pool, initDb } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-const DATA_DIR = path.join(__dirname, 'data');
 const UPLOAD_DIR = path.join(__dirname, 'public', 'uploads');
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const db = {
-  locations: Datastore.create({ filename: path.join(DATA_DIR, 'locations.db'), autoload: true }),
-  items: Datastore.create({ filename: path.join(DATA_DIR, 'items.db'), autoload: true }),
-  moves: Datastore.create({ filename: path.join(DATA_DIR, 'moves.db'), autoload: true }),
-  reports: Datastore.create({ filename: path.join(DATA_DIR, 'reports.db'), autoload: true }),
-};
+initDb().catch(err => console.error('DB init error:', err));
 
-async function initDb() {
-  const countLocations = await db.locations.count({});
-  if (countLocations === 0) {
-    const areas = ['HOME-STORE', 'HOME-OFFICE', 'HOME-LIVING', 'HOME-BED', 'HOME-CAR'];
-    const docs = [];
-    for (const area of areas) {
-      for (let s = 1; s <= 2; s++) {
-        for (let b = 1; b <= 3; b++) {
-          const shelf = `S${s}`;
-          const bin = `B${String(b).padStart(2, '0')}`;
-          const label = `${area}-${shelf}-${bin}`;
-          docs.push({ area, shelf, bin, label, created_at: dayjs().toISOString() });
-        }
-      }
-    }
-    await db.locations.insert(docs);
-  }
+const asyncHandler = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-  const countItems = await db.items.count({});
-  if (countItems === 0) {
-    const sampleLoc = await db.locations.findOne({ label: 'HOME-STORE-S1-B01' });
-    const now = dayjs().toISOString();
-    await db.items.insert([
-      { code: 'ITM-000001', name_ar: 'مفك براغي', name_en: 'Screwdriver', category: 'Tools', notes: '', barcode: '123456789012', images: [], location_id: sampleLoc?._id || null, status: 'CONFIRMED', last_verified_at: now },
-      { code: 'ITM-000002', name_ar: 'شاحن هاتف', name_en: 'Phone Charger', category: 'Electronics', notes: '', barcode: null, images: [], location_id: sampleLoc?._id || null, status: 'UNCONFIRMED', last_verified_at: null },
-      { code: 'ITM-000003', name_ar: 'كتاب رواية', name_en: 'Novel Book', category: 'Books', notes: 'طبعة قديمة', barcode: null, images: [], location_id: null, status: 'MISSING', last_verified_at: null },
-    ]);
-  }
+function parseId(val) {
+  const n = parseInt(val, 10);
+  if (isNaN(n) || n <= 0) return null;
+  return n;
 }
-
-initDb().catch(err => console.error(err));
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -69,14 +38,12 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage });
 
-function normalizeImages(item) {
+function parseImages(item) {
   if (!item) return item;
-  if (item.images && Array.isArray(item.images)) return item;
-  if (item.image_path) {
-    item.images = [item.image_path];
-  } else {
-    item.images = [];
+  if (typeof item.images === 'string') {
+    try { item.images = JSON.parse(item.images); } catch { item.images = []; }
   }
+  if (!Array.isArray(item.images)) item.images = [];
   return item;
 }
 
@@ -91,8 +58,8 @@ function statusBadge(status) {
 
 async function getLocationLabelById(id) {
   if (!id) return null;
-  const row = await db.locations.findOne({ _id: id });
-  return row ? row.label : null;
+  const { rows } = await pool.query('SELECT label FROM locations WHERE id = $1', [id]);
+  return rows.length > 0 ? rows[0].label : null;
 }
 
 function reportStatusMeta(status) {
@@ -103,50 +70,57 @@ function reportStatusMeta(status) {
   return { label: status || '-', cls: 'badge-unconfirmed' };
 }
 
-app.get('/', async (req, res) => {
-  const itemsTotal = await db.items.count({});
-  const itemsUnconfirmed = await db.items.count({ status: 'UNCONFIRMED' });
-  const locationsCount = await db.locations.count({});
+app.get('/', asyncHandler(async (req, res) => {
+  const { rows: [{ cnt: itemsTotal }] } = await pool.query("SELECT COUNT(*)::int AS cnt FROM items");
+  const { rows: [{ cnt: itemsUnconfirmed }] } = await pool.query("SELECT COUNT(*)::int AS cnt FROM items WHERE status = 'UNCONFIRMED'");
+  const { rows: [{ cnt: locationsCount }] } = await pool.query("SELECT COUNT(*)::int AS cnt FROM locations");
   const startOfDay = dayjs().startOf('day').toISOString();
-  const movesToday = await db.moves.count({ timestamp: { $gte: startOfDay } });
-  const latestItemsRaw = await db.items.find({}).sort({ _id: -1 }).limit(5);
+  const { rows: [{ cnt: movesToday }] } = await pool.query("SELECT COUNT(*)::int AS cnt FROM moves WHERE timestamp >= $1", [startOfDay]);
+
+  const { rows: latestItemsRaw } = await pool.query("SELECT * FROM items ORDER BY id DESC LIMIT 5");
   const latestItems = await Promise.all(latestItemsRaw.map(async i => {
-    normalizeImages(i);
+    parseImages(i);
     return {
       ...i,
       location_label: await getLocationLabelById(i.location_id),
       status_info: statusBadge(i.status)
     };
   }));
-  const latestMovesRaw = await db.moves.find({}).sort({ timestamp: -1 }).limit(5);
+
+  const { rows: latestMovesRaw } = await pool.query("SELECT * FROM moves ORDER BY timestamp DESC LIMIT 5");
   const latestMoves = await Promise.all(latestMovesRaw.map(async m => {
-    const item = await db.items.findOne({ _id: m.item_id });
-    const toL = await db.locations.findOne({ _id: m.to_location_id });
-    return { item_code: item?.code || '-', to_label: toL?.label || '-', actor: m.actor || null, timestamp_fmt: dayjs(m.timestamp).format('YYYY-MM-DD HH:mm') };
+    const { rows: itemRows } = await pool.query("SELECT code FROM items WHERE id = $1", [m.item_id]);
+    const { rows: locRows } = await pool.query("SELECT label FROM locations WHERE id = $1", [m.to_location_id]);
+    return {
+      item_code: itemRows[0]?.code || '-',
+      to_label: locRows[0]?.label || '-',
+      actor: m.actor || null,
+      timestamp_fmt: dayjs(m.timestamp).format('YYYY-MM-DD HH:mm')
+    };
   }));
+
   req.app.render('content/overview', { stats: { itemsTotal, itemsUnconfirmed, locations: locationsCount, movesToday }, latestItems, latestMoves }, (err, html) => {
     res.render('layout-dashboard', { title: 'نظرة عامة', active: 'overview', content: html });
   });
-});
+}));
 
-app.get('/search', async (req, res) => {
+app.get('/search', asyncHandler(async (req, res) => {
   const q = (req.query.q || '').trim();
-  const items = await db.items.find({}).sort({ _id: -1 });
+  const { rows: items } = await pool.query("SELECT * FROM items ORDER BY id DESC");
   const results = await Promise.all(items.map(async it => {
-    normalizeImages(it);
+    parseImages(it);
     return {
       ...it,
-      id: it._id,
       location_label: await getLocationLabelById(it.location_id),
       status_info: statusBadge(it.status),
       last_verified_fmt: it.last_verified_at ? dayjs(it.last_verified_at).format('YYYY-MM-DD HH:mm') : '-'
     };
   }));
-  const locations = await db.locations.find({}).sort({ area: 1, shelf: 1, bin: 1 });
+  const { rows: locations } = await pool.query("SELECT * FROM locations ORDER BY area, shelf, bin");
   req.app.render('content/search', { q, results, locations }, (err, html) => {
     res.render('layout-dashboard', { title: 'الأغراض', active: 'search', content: html });
   });
-});
+}));
 
 app.get('/quick-move', (req, res) => {
   req.app.render('content/quick-move', {}, (err, html) => {
@@ -154,61 +128,73 @@ app.get('/quick-move', (req, res) => {
   });
 });
 
-app.post('/quick-move', async (req, res) => {
+app.post('/quick-move', asyncHandler(async (req, res) => {
   const { item_code, location_label, actor } = req.body;
   if (!item_code || !location_label) {
     return res.status(400).send('Item code and location label are required');
   }
-  const item = await db.items.findOne({ $or: [{ code: item_code }, { barcode: item_code }] });
-  const toLoc = await db.locations.findOne({ label: location_label });
+  const { rows: itemRows } = await pool.query("SELECT * FROM items WHERE code = $1 OR barcode = $1", [item_code]);
+  const { rows: locRows } = await pool.query("SELECT * FROM locations WHERE label = $1", [location_label]);
+  const item = itemRows[0];
+  const toLoc = locRows[0];
   if (!item || !toLoc) {
     return res.status(404).send('Item or location not found');
   }
   const fromLocId = item.location_id || null;
   const nowIso = dayjs().toISOString();
-  await db.items.update({ _id: item._id }, { $set: { location_id: toLoc._id, status: 'CONFIRMED', last_verified_at: nowIso } });
-  await db.moves.insert({ item_id: item._id, from_location_id: fromLocId, to_location_id: toLoc._id, status_after: 'CONFIRMED', actor: actor || null, timestamp: nowIso });
+  await pool.query("UPDATE items SET location_id = $1, status = 'CONFIRMED', last_verified_at = $2 WHERE id = $3", [toLoc.id, nowIso, item.id]);
+  await pool.query("INSERT INTO moves (item_id, from_location_id, to_location_id, status_after, actor, timestamp) VALUES ($1,$2,$3,$4,$5,$6)",
+    [item.id, fromLocId, toLoc.id, 'CONFIRMED', actor || null, nowIso]);
   res.redirect(`/search?q=${encodeURIComponent(item.code)}`);
-});
+}));
 
-app.get('/items/new', async (req, res) => {
-  const locations = await db.locations.find({}).sort({ area: 1, shelf: 1, bin: 1 });
+app.get('/items/new', asyncHandler(async (req, res) => {
+  const { rows: locations } = await pool.query("SELECT * FROM locations ORDER BY area, shelf, bin");
   req.app.render('content/item-form', { item: null, locations }, (err, html) => {
     res.render('layout-dashboard', { title: 'إضافة غرض', active: 'add', content: html });
   });
-});
+}));
 
-app.post('/items', upload.array('images', 10), async (req, res) => {
+app.post('/items', upload.array('images', 10), asyncHandler(async (req, res) => {
   const { code, name_ar, name_en, category, notes, barcode, location_id, status } = req.body;
   const images = req.files ? req.files.map(f => path.join('uploads', f.filename)) : [];
   const last_verified_at = status === 'CONFIRMED' ? dayjs().toISOString() : null;
   try {
     if (!location_id) return res.status(400).send('يجب تحديد الموقع للغرض الجديد');
-    const loc = await db.locations.findOne({ _id: location_id });
-    if (!loc) return res.status(404).send('الموقع غير موجود');
-    await db.items.insert({ code, name_ar, name_en: name_en || null, category: category || null, notes: notes || null, barcode: barcode || null, images, location_id, status: status || 'UNCONFIRMED', last_verified_at });
+    const { rows: locCheck } = await pool.query("SELECT id FROM locations WHERE id = $1", [location_id]);
+    if (locCheck.length === 0) return res.status(404).send('الموقع غير موجود');
+    await pool.query(
+      `INSERT INTO items (code, name_ar, name_en, category, notes, barcode, images, location_id, status, last_verified_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [code, name_ar, name_en || null, category || null, notes || null, barcode || null, JSON.stringify(images), parseInt(location_id), status || 'UNCONFIRMED', last_verified_at]
+    );
     res.redirect('/search');
   } catch (e) {
     res.status(400).send(`Error: ${e.message}`);
   }
-});
+}));
 
-app.get('/items/:id/edit', async (req, res) => {
-  const item = await db.items.findOne({ _id: req.params.id });
+app.get('/items/:id/edit', asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).send('Invalid item ID');
+  const { rows } = await pool.query("SELECT * FROM items WHERE id = $1", [id]);
+  const item = rows[0];
   if (!item) return res.status(404).send('Item not found');
-  normalizeImages(item);
-  const locations = await db.locations.find({}).sort({ area: 1, shelf: 1, bin: 1 });
+  parseImages(item);
+  const { rows: locations } = await pool.query("SELECT * FROM locations ORDER BY area, shelf, bin");
   req.app.render('content/item-form', { item, locations }, (err, html) => {
     res.render('layout-dashboard', { title: 'تعديل غرض', active: 'add', content: html });
   });
-});
+}));
 
-app.post('/items/:id', upload.array('images', 10), async (req, res) => {
+app.post('/items/:id', upload.array('images', 10), asyncHandler(async (req, res) => {
   const { code, name_ar, name_en, category, notes, barcode, location_id, status } = req.body;
-  const id = req.params.id;
-  const existing = await db.items.findOne({ _id: id });
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).send('Invalid item ID');
+  const { rows } = await pool.query("SELECT * FROM items WHERE id = $1", [id]);
+  const existing = rows[0];
   if (!existing) return res.status(404).send('Item not found');
-  normalizeImages(existing);
+  parseImages(existing);
   let keepImages = req.body.keep_images || [];
   if (typeof keepImages === 'string') keepImages = [keepImages];
   const existingKept = existing.images.filter(img => keepImages.includes(img));
@@ -216,65 +202,72 @@ app.post('/items/:id', upload.array('images', 10), async (req, res) => {
   const images = [...existingKept, ...newImages];
   const last_verified_at = status === 'CONFIRMED' ? dayjs().toISOString() : existing.last_verified_at;
   try {
-    await db.items.update({ _id: id }, { $set: { code, name_ar, name_en: name_en || null, category: category || null, notes: notes || null, barcode: barcode || null, images, location_id: location_id || null, status: status || 'UNCONFIRMED', last_verified_at } });
+    await pool.query(
+      `UPDATE items SET code=$1, name_ar=$2, name_en=$3, category=$4, notes=$5, barcode=$6, images=$7, location_id=$8, status=$9, last_verified_at=$10 WHERE id=$11`,
+      [code, name_ar, name_en || null, category || null, notes || null, barcode || null, JSON.stringify(images), location_id ? parseInt(location_id) : null, status || 'UNCONFIRMED', last_verified_at, id]
+    );
     res.redirect('/search');
   } catch (e) {
     res.status(400).send(`Error: ${e.message}`);
   }
-});
+}));
 
-app.post('/items/:id/delete-image', express.json(), async (req, res) => {
-  const id = req.params.id;
+app.post('/items/:id/delete-image', express.json(), asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Invalid item ID' });
   const { image_path } = req.body;
-  const item = await db.items.findOne({ _id: id });
+  const { rows } = await pool.query("SELECT * FROM items WHERE id = $1", [id]);
+  const item = rows[0];
   if (!item) return res.status(404).json({ error: 'Item not found' });
-  normalizeImages(item);
+  parseImages(item);
   const images = item.images.filter(img => img !== image_path);
-  await db.items.update({ _id: id }, { $set: { images } });
+  await pool.query("UPDATE items SET images = $1 WHERE id = $2", [JSON.stringify(images), id]);
   res.json({ success: true, images });
-});
+}));
 
-app.get('/locations', async (req, res) => {
-  const locations = await db.locations.find({}).sort({ area: 1, shelf: 1, bin: 1 });
+app.get('/locations', asyncHandler(async (req, res) => {
+  const { rows: locations } = await pool.query("SELECT * FROM locations ORDER BY area, shelf, bin");
   req.app.render('content/locations', { locations }, (err, html) => {
     res.render('layout-dashboard', { title: 'المواقع', active: 'locations', content: html });
   });
-});
+}));
 
-app.post('/locations/create', async (req, res) => {
+app.post('/locations/create', asyncHandler(async (req, res) => {
   const { area, shelf, bin } = req.body;
   if (!area || !shelf || !bin) return res.status(400).send('All fields required');
   const label = `${area}-${shelf}-${bin}`;
   try {
-    await db.locations.insert({ area, shelf, bin, label, created_at: dayjs().toISOString() });
+    await pool.query("INSERT INTO locations (area, shelf, bin, label) VALUES ($1,$2,$3,$4)", [area, shelf, bin, label]);
     res.redirect('/locations');
   } catch (e) {
     res.status(400).send(`Error: ${e.message}`);
   }
-});
+}));
 
-app.post('/locations/:id/update', async (req, res) => {
+app.post('/locations/:id/update', asyncHandler(async (req, res) => {
   const { area, shelf, bin } = req.body;
-  const id = req.params.id;
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).send('Invalid location ID');
   const label = `${area}-${shelf}-${bin}`;
   try {
-    await db.locations.update({ _id: id }, { $set: { area, shelf, bin, label } });
+    await pool.query("UPDATE locations SET area=$1, shelf=$2, bin=$3, label=$4 WHERE id=$5", [area, shelf, bin, label, id]);
     res.redirect('/locations');
   } catch (e) {
     res.status(400).send(`Error: ${e.message}`);
   }
-});
+}));
 
-app.post('/locations/:id/delete', async (req, res) => {
-  const id = req.params.id;
+app.post('/locations/:id/delete', asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).send('Invalid location ID');
   try {
-    await db.locations.remove({ _id: id }, {});
-    await db.items.update({ location_id: id }, { $set: { location_id: null } }, { multi: true });
+    await pool.query("UPDATE items SET location_id = NULL WHERE location_id = $1", [id]);
+    await pool.query("DELETE FROM locations WHERE id = $1", [id]);
     res.redirect('/locations');
   } catch (e) {
     res.status(400).send(`Error: ${e.message}`);
   }
-});
+}));
 
 app.get('/report-move', (req, res) => {
   req.app.render('content/quick-move', {}, (err, html) => {
@@ -282,29 +275,32 @@ app.get('/report-move', (req, res) => {
   });
 });
 
-app.post('/reports/create', async (req, res) => {
+app.post('/reports/create', asyncHandler(async (req, res) => {
   const { item_code, location_label, actor } = req.body;
-  const item = await db.items.findOne({ $or: [{ code: item_code }, { barcode: item_code }] });
-  const loc = await db.locations.findOne({ label: location_label });
+  const { rows: itemRows } = await pool.query("SELECT * FROM items WHERE code = $1 OR barcode = $1", [item_code]);
+  const { rows: locRows } = await pool.query("SELECT * FROM locations WHERE label = $1", [location_label]);
+  const item = itemRows[0];
+  const loc = locRows[0];
   if (!item || !loc) return res.status(404).send('Item or location not found');
   const nowIso = dayjs().toISOString();
-  await db.items.update({ _id: item._id }, { $set: { status: 'UNCONFIRMED' } });
-  await db.reports.insert({ item_id: item._id, proposed_location_id: loc._id, actor: actor || null, timestamp: nowIso, status: 'PENDING' });
+  await pool.query("UPDATE items SET status = 'UNCONFIRMED' WHERE id = $1", [item.id]);
+  await pool.query("INSERT INTO reports (item_id, proposed_location_id, actor, timestamp, status) VALUES ($1,$2,$3,$4,$5)",
+    [item.id, loc.id, actor || null, nowIso, 'PENDING']);
   res.redirect(`/search?q=${encodeURIComponent(item.code)}`);
-});
+}));
 
-app.get('/admin/reports', async (req, res) => {
-  const reportsRaw = await db.reports.find({}).sort({ timestamp: -1 });
+app.get('/admin/reports', asyncHandler(async (req, res) => {
+  const { rows: reportsRaw } = await pool.query("SELECT * FROM reports ORDER BY timestamp DESC");
   const reports = [];
   for (const r of reportsRaw) {
-    const i = await db.items.findOne({ _id: r.item_id });
-    const l = await db.locations.findOne({ _id: r.proposed_location_id });
+    const { rows: iRows } = await pool.query("SELECT code, name_ar FROM items WHERE id = $1", [r.item_id]);
+    const { rows: lRows } = await pool.query("SELECT label FROM locations WHERE id = $1", [r.proposed_location_id]);
     const meta = reportStatusMeta(r.status);
     reports.push({
       ...r,
-      item_code: i?.code || '-',
-      item_name_ar: i?.name_ar || '-',
-      proposed_label: l?.label || '-',
+      item_code: iRows[0]?.code || '-',
+      item_name_ar: iRows[0]?.name_ar || '-',
+      proposed_label: lRows[0]?.label || '-',
       status_ar: meta.label,
       status_class: meta.cls,
     });
@@ -312,36 +308,42 @@ app.get('/admin/reports', async (req, res) => {
   req.app.render('content/reports', { reports }, (err, html) => {
     res.render('layout-dashboard', { title: 'بلاغات الأسرة', active: 'family', content: html });
   });
-});
+}));
 
-app.post('/reports/:id/approve', async (req, res) => {
-  const id = req.params.id;
-  const rep = await db.reports.findOne({ _id: id });
+app.post('/reports/:id/approve', asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).send('Invalid report ID');
+  const { rows } = await pool.query("SELECT * FROM reports WHERE id = $1", [id]);
+  const rep = rows[0];
   if (!rep) return res.status(404).send('Report not found');
   const nowIso = dayjs().toISOString();
-  await db.items.update({ _id: rep.item_id }, { $set: { location_id: rep.proposed_location_id, status: 'CONFIRMED', last_verified_at: nowIso } });
-  await db.reports.update({ _id: id }, { $set: { status: 'APPROVED' } });
-  await db.moves.insert({ item_id: rep.item_id, from_location_id: null, to_location_id: rep.proposed_location_id, status_after: 'CONFIRMED', actor: rep.actor || null, timestamp: nowIso });
+  await pool.query("UPDATE items SET location_id = $1, status = 'CONFIRMED', last_verified_at = $2 WHERE id = $3",
+    [rep.proposed_location_id, nowIso, rep.item_id]);
+  await pool.query("UPDATE reports SET status = 'APPROVED' WHERE id = $1", [id]);
+  await pool.query("INSERT INTO moves (item_id, from_location_id, to_location_id, status_after, actor, timestamp) VALUES ($1,$2,$3,$4,$5,$6)",
+    [rep.item_id, null, rep.proposed_location_id, 'CONFIRMED', rep.actor || null, nowIso]);
   res.redirect('/admin/reports');
-});
+}));
 
-app.post('/reports/:id/reject', async (req, res) => {
-  const id = req.params.id;
-  const rep = await db.reports.findOne({ _id: id });
+app.post('/reports/:id/reject', asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).send('Invalid report ID');
+  const { rows } = await pool.query("SELECT * FROM reports WHERE id = $1", [id]);
+  const rep = rows[0];
   if (!rep) return res.status(404).send('Report not found');
-  await db.reports.update({ _id: id }, { $set: { status: 'REJECTED' } });
+  await pool.query("UPDATE reports SET status = 'REJECTED' WHERE id = $1", [id]);
   res.redirect('/admin/reports');
-});
+}));
 
-app.get('/history', async (req, res) => {
-  const movesRaw = await db.moves.find({}).sort({ timestamp: -1 }).limit(50);
+app.get('/history', asyncHandler(async (req, res) => {
+  const { rows: movesRaw } = await pool.query("SELECT * FROM moves ORDER BY timestamp DESC LIMIT 50");
   const moves = [];
   for (const m of movesRaw) {
-    const item = await db.items.findOne({ _id: m.item_id });
-    const fromL = m.from_location_id ? await db.locations.findOne({ _id: m.from_location_id }) : null;
-    const toL = m.to_location_id ? await db.locations.findOne({ _id: m.to_location_id }) : null;
+    const { rows: itemRows } = await pool.query("SELECT code FROM items WHERE id = $1", [m.item_id]);
+    const fromL = m.from_location_id ? (await pool.query("SELECT label FROM locations WHERE id = $1", [m.from_location_id])).rows[0] : null;
+    const toL = m.to_location_id ? (await pool.query("SELECT label FROM locations WHERE id = $1", [m.to_location_id])).rows[0] : null;
     moves.push({
-      item_code: item?.code || '-',
+      item_code: itemRows[0]?.code || '-',
       from_label: fromL?.label || null,
       to_label: toL?.label || null,
       status_after: m.status_after,
@@ -352,6 +354,11 @@ app.get('/history', async (req, res) => {
   req.app.render('content/history', { moves }, (err, html) => {
     res.render('layout-dashboard', { title: 'السجل', active: 'history', content: html });
   });
+}));
+
+app.use((err, req, res, next) => {
+  console.error('Unhandled error:', err);
+  res.status(500).send('حدث خطأ في الخادم');
 });
 
 app.listen(PORT, () => {

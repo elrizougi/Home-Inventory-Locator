@@ -6,7 +6,7 @@
 </div>
 
 <div class="panel">
-  <form method="post" action="<%= item ? '/items/' + item._id : '/items' %>" enctype="multipart/form-data">
+  <form method="post" action="<%= item ? '/items/' + item.id : '/items' %>" enctype="multipart/form-data">
     <div class="form-row two-col">
       <div class="form-group">
         <label>الاسم العربي</label>
@@ -64,7 +64,7 @@
         <select name="location_id" required>
           <option value="">اختر الموقع</option>
           <% locations.forEach(l => { %>
-            <option value="<%= l._id %>" <%= item && item.location_id === l._id ? 'selected' : '' %>><%= l.label %></option>
+            <option value="<%= l.id %>" <%= item && item.location_id === l.id ? 'selected' : '' %>><%= l.label %></option>
           <% }) %>
         </select>
       </div>

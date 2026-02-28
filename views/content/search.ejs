@@ -140,7 +140,7 @@
             <select name="location_id" required>
               <option value="">اختر الموقع</option>
               <% locations.forEach(l => { %>
-                <option value="<%= l._id %>"><%= l.label %></option>
+                <option value="<%= l.id %>"><%= l.label %></option>
               <% }) %>
             </select>
           </div>
