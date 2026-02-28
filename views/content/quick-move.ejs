@@ -1,34 +1,67 @@
-<form method="post" action="/quick-move">
-  <label>رمز الغرض أو الباركود</label>
-  <input id="item_code" name="item_code" placeholder="امسح أو اكتب رمز الغرض">
-  <button class="qr-btn" type="button" onclick="startScan('item_code')">مسح QR للغرض</button>
-  <div id="scan_item_code" class="scan-area" style="display:none"></div>
+<div class="page-header">
+  <div class="page-info">
+    <div class="page-title">نقل سريع</div>
+    <div class="page-subtitle">نقل غرض إلى موقع جديد باستخدام الرمز أو مسح QR</div>
+  </div>
+</div>
 
-  <label>رمز الموقع (مثل HOME-STORE-S1-B03)</label>
-  <input id="location_label" name="location_label" placeholder="امسح أو اكتب رمز الموقع">
-  <button class="qr-btn" type="button" onclick="startScan('location_label')">مسح QR للموقع</button>
-  <div id="scan_location_label" class="scan-area" style="display:none"></div>
+<div class="panel" style="max-width: 600px;">
+  <form method="post" action="/quick-move">
+    <div class="form-row">
+      <div class="form-group">
+        <label>رمز الغرض أو الباركود</label>
+        <input id="item_code" name="item_code" placeholder="امسح أو اكتب رمز الغرض">
+      </div>
+      <button class="qr-btn" type="button" onclick="startScan('item_code')">
+        <svg viewBox="0 0 24 24" fill="none" width="18" height="18" stroke="currentColor" style="vertical-align:middle;margin-left:6px"><rect x="3" y="3" width="7" height="7" stroke-width="2"/><rect x="14" y="3" width="7" height="7" stroke-width="2"/><rect x="3" y="14" width="7" height="7" stroke-width="2"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h3M20 20h0" stroke-width="2"/></svg>
+        مسح QR للغرض
+      </button>
+      <div id="scan_item_code" class="scan-area" style="display:none"></div>
+    </div>
 
-  <label>الفاعل (اختياري)</label>
-  <input name="actor" placeholder="مثال: أنا / محمد / سارة">
+    <div class="form-row">
+      <div class="form-group">
+        <label>رمز الموقع</label>
+        <input id="location_label" name="location_label" placeholder="مثال: HOME-STORE-S1-B03">
+      </div>
+      <button class="qr-btn" type="button" onclick="startScan('location_label')">
+        <svg viewBox="0 0 24 24" fill="none" width="18" height="18" stroke="currentColor" style="vertical-align:middle;margin-left:6px"><rect x="3" y="3" width="7" height="7" stroke-width="2"/><rect x="14" y="3" width="7" height="7" stroke-width="2"/><rect x="3" y="14" width="7" height="7" stroke-width="2"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h3M20 20h0" stroke-width="2"/></svg>
+        مسح QR للموقع
+      </button>
+      <div id="scan_location_label" class="scan-area" style="display:none"></div>
+    </div>
 
-  <button class="btn btn-primary" type="submit">حفظ النقل</button>
-</form>
+    <div class="form-row">
+      <div class="form-group">
+        <label>الفاعل (اختياري)</label>
+        <input name="actor" placeholder="مثال: أنا / محمد / سارة">
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <button class="btn btn-primary" type="submit">
+      <svg viewBox="0 0 24 24" fill="none" width="18" height="18" stroke="currentColor"><path d="M7 12h10M13 8l4 4-4 4" stroke-width="2"/></svg>
+      حفظ النقل
+    </button>
+  </form>
+</div>
+
 <script>
-  let scanners = {};
-  async function startScan(field) {
-    const targetDiv = document.getElementById('scan_' + field);
+  var scanners = {};
+  function startScan(field) {
+    var targetDiv = document.getElementById('scan_' + field);
     targetDiv.style.display = 'block';
     if (scanners[field]) return;
     scanners[field] = new Html5Qrcode('scan_' + field);
     scanners[field].start({ facingMode: "environment" }, { fps: 10, qrbox: 250 },
-      (decodedText) => { document.getElementById(field).value = decodedText; stopScan(field); },
-      () => {}
-    ).catch(err => { console.error(err); });
+      function(decodedText) { document.getElementById(field).value = decodedText; stopScan(field); },
+      function() {}
+    ).catch(function(err) { console.error(err); });
   }
   function stopScan(field) {
-    const sc = scanners[field];
+    var sc = scanners[field];
     if (!sc) return;
-    sc.stop().then(() => { sc.clear(); scanners[field] = null; document.getElementById('scan_' + field).style.display = 'none'; });
+    sc.stop().then(function() { sc.clear(); scanners[field] = null; document.getElementById('scan_' + field).style.display = 'none'; });
   }
 </script>

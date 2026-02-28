@@ -1,44 +1,59 @@
-<div class="panel panel-wide space-y-4">
+<div class="page-header">
+  <div class="page-info">
+    <div class="page-title"><%= item ? 'تعديل غرض' : 'إضافة غرض جديد' %></div>
+    <div class="page-subtitle"><%= item ? 'تعديل بيانات الغرض الحالي' : 'أدخل بيانات الغرض الجديد لإضافته للمخزون' %></div>
+  </div>
+</div>
+
+<div class="panel">
   <form method="post" action="<%= item ? '/items/' + item._id : '/items' %>" enctype="multipart/form-data">
     <div class="form-row two-col">
-      <div>
+      <div class="form-group">
         <label>الاسم العربي</label>
-        <input name="name_ar" value="<%= item ? item.name_ar : '' %>" required>
+        <input name="name_ar" value="<%= item ? item.name_ar : '' %>" required placeholder="مثال: مفك براغي">
       </div>
-      <div>
+      <div class="form-group">
         <label>الاسم الإنجليزي (اختياري)</label>
-        <input name="name_en" value="<%= item ? (item.name_en || '') : '' %>">
+        <input name="name_en" value="<%= item ? (item.name_en || '') : '' %>" placeholder="Example: Screwdriver">
       </div>
     </div>
+
     <div class="form-row two-col">
-      <div>
+      <div class="form-group">
         <label>رمز الغرض</label>
         <input name="code" value="<%= item ? item.code : '' %>" required placeholder="مثال: ITM-000123">
       </div>
-      <div>
+      <div class="form-group">
         <label>الباركود (اختياري)</label>
-        <input name="barcode" value="<%= item ? (item.barcode || '') : '' %>">
+        <input name="barcode" value="<%= item ? (item.barcode || '') : '' %>" placeholder="رقم الباركود">
       </div>
     </div>
+
     <div class="form-row two-col">
-      <div>
+      <div class="form-group">
         <label>الفئة</label>
-        <input name="category" value="<%= item ? (item.category || '') : '' %>">
+        <input name="category" value="<%= item ? (item.category || '') : '' %>" placeholder="مثال: أدوات، إلكترونيات">
       </div>
-      <div>
+      <div class="form-group">
         <label>الصورة</label>
         <div class="upload-control">
-          <button type="button" class="btn btn-outline" onclick="document.getElementById('image-input').click()">رفع ملف</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('image-input').click()">
+            <svg viewBox="0 0 24 24" fill="none" width="16" height="16" stroke="currentColor"><path d="M12 5v14M5 12h14" stroke-width="2"/></svg>
+            رفع ملف
+          </button>
           <span id="upload-name" class="small">لا يوجد ملف</span>
         </div>
         <input type="file" name="image" id="image-input" accept="image/*" style="display:none" onchange="(function(el){ var s=el.files&&el.files.length?el.files[0].name:'لا يوجد ملف'; document.getElementById('upload-name').textContent=s; })(this)">
         <% if (item && item.image_path) { %>
-          <div class="card" style="margin-top:8px"><img src="/<%= item.image_path %>" alt="item" style="width:160px;height:160px;object-fit:cover;border-radius:8px"></div>
+          <div style="margin-top:12px">
+            <img src="/<%= item.image_path %>" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid var(--border)">
+          </div>
         <% } %>
       </div>
     </div>
+
     <div class="form-row two-col">
-      <div>
+      <div class="form-group">
         <label>الموقع الحالي (مطلوب)</label>
         <select name="location_id" required>
           <option value="">اختر الموقع</option>
@@ -47,7 +62,7 @@
           <% }) %>
         </select>
       </div>
-      <div>
+      <div class="form-group">
         <label>الحالة</label>
         <select name="status">
           <option value="CONFIRMED" <%= item && item.status === 'CONFIRMED' ? 'selected' : '' %>>مؤكد</option>
@@ -56,12 +71,21 @@
         </select>
       </div>
     </div>
+
     <div class="form-row">
-      <label>ملاحظات</label>
-      <textarea name="notes"><%= item ? (item.notes || '') : '' %></textarea>
+      <div class="form-group">
+        <label>ملاحظات</label>
+        <textarea name="notes" placeholder="أضف ملاحظات إضافية هنا..."><%= item ? (item.notes || '') : '' %></textarea>
+      </div>
     </div>
-    <div class="form-row" style="display:flex; gap:8px; justify-content:flex-start;">
-      <button class="btn btn-primary" type="submit">حفظ</button>
+
+    <div class="divider"></div>
+
+    <div class="btn-group">
+      <button class="btn btn-primary" type="submit">
+        <svg viewBox="0 0 24 24" fill="none" width="18" height="18" stroke="currentColor"><path d="M5 12l5 5L20 7" stroke-width="2"/></svg>
+        حفظ
+      </button>
       <a class="btn btn-outline" href="javascript:history.back()">إلغاء</a>
     </div>
   </form>

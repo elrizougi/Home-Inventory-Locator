@@ -1,16 +1,34 @@
-<div class="panel panel-wide">
-  <h3>السجل</h3>
+<div class="page-header">
+  <div class="page-info">
+    <div class="page-title">السجل</div>
+    <div class="page-subtitle">سجل جميع حركات نقل الأغراض</div>
+  </div>
+</div>
+
+<div class="table-container">
   <table class="table">
-    <thead><tr><th>الغرض</th><th>من</th><th>إلى</th><th>الحالة</th><th>بواسطة</th><th>التوقيت</th></tr></thead>
+    <thead>
+      <tr>
+        <th>الغرض</th>
+        <th>من</th>
+        <th>إلى</th>
+        <th>الحالة</th>
+        <th>بواسطة</th>
+        <th>التوقيت</th>
+      </tr>
+    </thead>
     <tbody>
+      <% if (moves.length === 0) { %>
+        <tr><td colspan="6" class="empty-state">لا توجد حركات حتى الآن</td></tr>
+      <% } %>
       <% moves.forEach(m => { %>
         <tr>
-          <td><%= m.item_code %></td>
-          <td><%= m.from_label || '-' %></td>
-          <td><%= m.to_label || '-' %></td>
-          <td><%= m.status_after %></td>
-          <td><%= m.actor || '-' %></td>
-          <td><%= m.timestamp_fmt %></td>
+          <td style="font-weight:600;color:var(--fg)"><%= m.item_code %></td>
+          <td><%= m.from_label || '—' %></td>
+          <td><%= m.to_label || '—' %></td>
+          <td><span class="badge badge-confirmed"><%= m.status_after %></span></td>
+          <td><%= m.actor || '—' %></td>
+          <td class="small"><%= m.timestamp_fmt %></td>
         </tr>
       <% }) %>
     </tbody>

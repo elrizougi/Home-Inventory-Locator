@@ -1,52 +1,95 @@
+<div class="page-header">
+  <div class="page-info">
+    <div class="page-title">نظرة عامة</div>
+    <div class="page-subtitle">ملخص حالة المخزون والحركات اليومية</div>
+  </div>
+</div>
+
 <div class="cards">
-  <div class="card stat">
-    <div class="circle-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h16" stroke-width="2"/></svg></div>
+  <div class="card stat stat-primary">
+    <div class="circle-icon">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M20 7H4a1 1 0 00-1 1v8a1 1 0 001 1h16a1 1 0 001-1V8a1 1 0 00-1-1zM16 17v2M8 17v2M12 7V5" stroke-width="2"/></svg>
+    </div>
     <div class="value"><%= stats.itemsTotal %></div>
     <div class="label">إجمالي الأغراض</div>
   </div>
-  <div class="card stat">
-    <div class="circle-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14" stroke-width="2"/></svg></div>
+  <div class="card stat stat-amber">
+    <div class="circle-icon">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 9v4M12 17h.01M4.93 19h14.14c1.1 0 1.78-1.2 1.22-2.14L13.22 4.57a1.4 1.4 0 00-2.44 0L3.71 16.86c-.56.94.12 2.14 1.22 2.14z" stroke-width="2"/></svg>
+    </div>
     <div class="value"><%= stats.itemsUnconfirmed %></div>
     <div class="label">غير مؤكدة</div>
   </div>
-  <div class="card stat">
-    <div class="circle-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z" stroke-width="2"/></svg></div>
+  <div class="card stat stat-blue">
+    <div class="circle-icon">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z" stroke-width="2"/><circle cx="12" cy="10" r="3" stroke-width="2"/></svg>
+    </div>
     <div class="value"><%= stats.locations %></div>
     <div class="label">المواقع</div>
   </div>
-  <div class="card stat">
-    <div class="circle-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 8v5l4 2" stroke-width="2"/></svg></div>
+  <div class="card stat stat-primary">
+    <div class="circle-icon">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M7 12h10M13 8l4 4-4 4" stroke-width="2"/></svg>
+    </div>
     <div class="value"><%= stats.movesToday %></div>
     <div class="label">حركات اليوم</div>
   </div>
 </div>
-<div class="grid-2" style="margin-top:12px">
-  <div class="card">
-    <h3>آخر الأغراض المضافة</h3>
+
+<div class="grid-2">
+  <div class="table-container">
+    <div style="padding: 16px 20px; border-bottom: 1px solid var(--border);">
+      <div class="section-title">آخر الأغراض المضافة</div>
+    </div>
     <table class="table">
-      <thead><tr><th>الغرض</th><th>الموقع</th><th>الحالة</th></tr></thead>
+      <thead>
+        <tr>
+          <th>الغرض</th>
+          <th>الموقع</th>
+          <th>الحالة</th>
+        </tr>
+      </thead>
       <tbody>
+        <% if (latestItems.length === 0) { %>
+          <tr><td colspan="3" class="empty-state">لا توجد أغراض حتى الآن</td></tr>
+        <% } %>
         <% latestItems.forEach(i => { %>
           <tr>
-            <td><strong><%= i.name_ar %></strong> <span class="small">(<%= i.code %>)</span></td>
-            <td><%= i.location_label || '-' %></td>
+            <td>
+              <strong style="color: var(--fg)"><%= i.name_ar %></strong>
+              <span class="small" style="margin-right: 4px">(<%= i.code %>)</span>
+            </td>
+            <td><%= i.location_label || '—' %></td>
             <td><span class="badge <%= i.status_info.cls %>"><%= i.status_info.label %></span></td>
           </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
-  <div class="card">
-    <h3>أحدث الحركات</h3>
+
+  <div class="table-container">
+    <div style="padding: 16px 20px; border-bottom: 1px solid var(--border);">
+      <div class="section-title">أحدث الحركات</div>
+    </div>
     <table class="table">
-      <thead><tr><th>الغرض</th><th>إلى</th><th>بواسطة</th><th>الوقت</th></tr></thead>
+      <thead>
+        <tr>
+          <th>الغرض</th>
+          <th>إلى</th>
+          <th>بواسطة</th>
+          <th>الوقت</th>
+        </tr>
+      </thead>
       <tbody>
+        <% if (latestMoves.length === 0) { %>
+          <tr><td colspan="4" class="empty-state">لا توجد حركات حتى الآن</td></tr>
+        <% } %>
         <% latestMoves.forEach(m => { %>
           <tr>
-            <td><%= m.item_code %></td>
+            <td style="color: var(--fg); font-weight: 600"><%= m.item_code %></td>
             <td><%= m.to_label %></td>
-            <td><%= m.actor || '-' %></td>
-            <td><%= m.timestamp_fmt %></td>
+            <td><%= m.actor || '—' %></td>
+            <td class="small"><%= m.timestamp_fmt %></td>
           </tr>
         <% }) %>
       </tbody>
